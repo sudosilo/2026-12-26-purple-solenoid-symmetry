@@ -6,10 +6,11 @@ const $=s=>document.querySelector(s),L=window.Lang,KEY='solenoid-symmetry-1';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 // PURPLE EDIT: three songs, pedal settings, and older saves get the new parts added without losing anything
+const added=[]; // songs his save hasn't met yet
 let S=starter(),songs=Object.fromEntries(Object.keys(SONGS).map(k=>[k,SONGS[k].code])),cur='lunch',pedal=CLEAN(),undo=[],sel=null,cableFrom=null,locked=false,showWires=true;
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.parts&&s.parts.every(p=>TYPES[p.type]&&isFinite(p.x+p.y+p.z+p.ry+p.tip))){S={parts:s.parts,cables:s.cables};
  if(!s.v){songs.lunch=s.code;const X=extras(),have=new Set(S.parts.map(p=>p.id)),fresh=new Set();X.parts.forEach(p=>{if(!have.has(p.id)){S.parts.push(p);fresh.add(p.id);have.add(p.id);}});X.cables.forEach(c=>{if(c.every(i=>have.has(i))&&c.some(i=>fresh.has(i)))S.cables.push(c);});}
- else{for(const k in songs)if(typeof s.songs[k]==='string')songs[k]=s.songs[k];if(songs[s.cur])cur=s.cur;KNOBS.forEach(q=>{const v=s.pedal&&s.pedal[q.k];if(v>=q.min&&v<=q.max)pedal[q.k]=v;});}}}catch(e){}
+ else{for(const k in songs)if(typeof s.songs[k]==='string')songs[k]=s.songs[k];else added.push(k);if(songs[s.cur])cur=s.cur;KNOBS.forEach(q=>{const v=s.pedal&&s.pedal[q.k];if(v>=q.min&&v<=q.max)pedal[q.k]=v;});}}}catch(e){}
 let code=songs[cur];
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({v:2,...S,songs:{...songs,[cur]:code},cur,pedal}));}catch(e){}},250);}
 const get=id=>S.parts.find(p=>p.id===id),ty=p=>TYPES[p.type],onTop=id=>S.parts.find(p=>p.on===id);
@@ -274,5 +275,5 @@ $('#tour').onclick=async()=>{if(before){stopTour();if(playing)play();toast('Stop
  if(live()){stopTour();toast('Your turn. The phone screen works, so go ahead and poke it.',4500);}};
 
 /* ---------- go ---------- */
-lastOver=overs();phone.page='song';drawKnobs();$('#code').value=code;resize();sync();recompile();panel();drawSounds();look('angle');frame();window.READY=true;
+lastOver=overs();added.forEach(k=>songs[k]=followFresh(songs[k]));phone.page='song';drawKnobs();$('#code').value=code;resize();sync();recompile();panel();drawSounds();look('angle');frame();window.READY=true;
 window.APP={get S(){return S},get C(){return C},get code(){return code},get pedal(){return pedal},get songs(){return songs},get cur(){return cur},get phoneMode(){return phoneMode},phone,sw,R,phonePt(x,y){const m=Object.values(nodes).map(n=>n.userData.screen).find(Boolean),v=m.localToWorld(new T.Vector3((x/540-.5)*2.66,(.5-y/1080)*5.32,0)).project(cam),r=cv.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];},get playing(){return playing},nodes,run,cam,scene,get ac(){return ac},get mute(){return mute},setCode,screen(id){const v=nodes[id].position.clone();v.y+=.6;v.project(cam);const r=cv.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];},ground(x,z,y){const v=new T.Vector3(x,y||0,z).project(cam);const r=cv.getBoundingClientRect();return[r.left+(v.x+1)/2*r.width,r.top+(1-v.y)/2*r.height];}};
