@@ -134,6 +134,91 @@ hdd1 seeks on 4 in bar 2 4
 piston8 hits bell on 1 in bar 1
 
 song empty awake x2 empty
+`},
+ // PURPLE EDIT: three more songs
+ jam:{name:'Paper Jam',code:`tempo 152
+riff walk = A2 . E3 . A2 . E3 . / F2 . C3 . F2 . C3 . / G2 . D3 . G2 . D3 . / E2 . B2 . E2 . G#2 .
+riff skank = . A3+C4+E4 . A3+C4+E4 . A3+C4+E4 . A3+C4+E4 / . F3+A3+C4 . F3+A3+C4 . F3+A3+C4 . F3+A3+C4 / . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 . G3+B3+D4 / . G#3+B3+E4 . G#3+B3+E4 . G#3+B3+E4 . G#3+B3+E4
+
+section warmup 4
+printer1 feeds on 1 2 3 and 4 for 0.4
+printer2 feeds on 1.5 2.5 3.5 and 4.5 for 0.4
+stepper1 plays walk
+gearmotor1 thumps on 1 and 3
+printer1 plays . . . . cut cut [cut cut] cut | every 4 loud
+
+section jam 8
+gearmotor1 thumps on 1 and 3
+printer1 cuts on 2 and 4
+relay1 clicks every 0.5 | soft
+stepper1 plays walk
+floppies plays skank
+xylo plays A5 A5 E5 A5 . G5 E5 . / A5 . C5 . A5 G5 . . / G5 G5 D5 G5 . A5 G5 . / E5 . E5 . E5 D5 C5 D5
+
+section stuck 2
+printer1 plays cut . cut . cut cut cut cut / [cut cut cut cut] [cut cut cut cut] . .
+hdd1 seeks on 1 for 4
+shaker1 runs on 1 for 2 in bar 2
+piston8 hits bell on 4 in bar 2
+
+song warmup jam stuck jam
+`},
+ dial:{name:'Dial Tone',code:`tempo 132
+riff arp = A4 C5 E5 A5 G5 E5 C5 E5 / F4 A4 C5 F5 E5 C5 A4 C5 / C5 E5 G5 C6 B5 G5 E5 G5 / G4 B4 D5 G5 F5 D5 B4 D5
+riff bass = A2 . A2 A2 . A2 . E2 / F2 . F2 F2 . F2 . C2 / C3 . C3 C3 . C3 . G2 / G2 . G2 G2 . G2 . B2
+
+section dialing 4
+piezo1 plays arp
+relay1 clicks on 1 1.5 2 and 3
+hdd1 clicks on 4 and 4.5
+gearmotor1 thumps on 3 3.5 4 and 4.5 in bar 4
+
+section ringing 8
+gearmotor1 thumps every 1
+printer1 cuts on 2 and 4
+relay1 clicks on 1.5 2.5 3.5 and 4.5
+piezo1 plays arp
+piezo2 plays arp | up 12 | shift 0.25 | soft
+stepper1 plays bass
+xylo plays E5 - . . A5 . G5 . / A5 . . . C5 . . . / G5 . . . E5 . G5 . / D5 . . . . . D5 E5
+piston8 hits bell on 4 in bar 2 6
+
+section hold 4
+floppies plays A3+C4+E4 - - . / F3+A3+C4 - - . / C4+E4+G4 - - . / G3+B3+D4 - - .
+piezo2 plays E6 - . D6 C6 - . . / C6 - . A5 . . . . / G6 - . E6 D6 - C6 . / D6 - - - B5 - . . | soft
+fan1 runs on 1 for 4 in bar 1 3
+relay1 clicks on 1 and 3 | soft
+
+song dialing ringing hold ringing
+`},
+ swamp:{name:'Swamp Cooler',code:`tempo 88
+riff bass = D2 . . D2 . . F2 G2 / D2 . . D2 . A2 C3 . / G2 . . G2 . . A2 A#2 / A2 . . A2 . G2 E2 .
+
+section drip 4
+fan1 runs on 1 for 4
+pump1 runs on 1 for 1.5
+relay1 clicks on 2.75 and 4.25 | soft
+floppy1 plays bass
+piston7 hits block on 3 in bar 2 4
+
+section funk 8
+motor1 thumps on 1 2.75 and 3.5
+printer1 cuts on 2 and 4
+hdd1 clicks every 0.5 | soft
+floppy1 plays bass
+floppy2 plays F3 - . . F3 . . . / F3 - . . . F3 . . / F3 - . . F3 . . . / G3 - . . . G3 . .
+floppy3 plays C4 - . . C4 . . . / C4 - . . . C4 . . / B3 - . . B3 . . . / C4 - . . . C4 . .
+xylo plays . D5 . . G5 . A5 . / . . C5 D5 . . . . / . G5 . A5 . G5 . D5 / E5 . . C5 . . A5 .
+pump1 runs on 3 for 1.5 in bar 2 6
+rack1 slides on 4 in bar 4 8
+
+section shade 4
+floppy1 plays bass
+stepper1 plays D4 - - F4 - - A4 - / C5 - - A4 - - . . / B4 - - G4 - - D4 - / E4 - - - . . C4 . | soft
+piston6 hits can on 2 and 4
+pump1 runs on 1 for 1
+
+song drip funk shade funk
 `}
 };
 const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.6,...o}),steel=mat('#c9ced8',{metalness:.55,roughness:.32}),dark=mat('#33313d'),gold=mat('#d9a637',{metalness:.5,roughness:.35});
