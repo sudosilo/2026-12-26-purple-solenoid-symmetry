@@ -3,7 +3,10 @@
 const SEMI={C:0,D:2,E:4,F:5,G:7,A:9,B:11}, NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 function midi(n){const m=/^([A-Ga-g])([#b]?)(\d)$/.exec(n||'');if(!m)return null;return (+m[3]+1)*12+SEMI[m[1].toUpperCase()]+(m[2]==='#'?1:m[2]==='b'?-1:0);}
 function noteName(m){return NAMES[((m%12)+12)%12]+(Math.floor(m/12)-1);}
-const LOW=midi('C2'), HIGH=midi('C5');
+// PURPLE EDIT: every part that makes noise, what it can do, and the notes it can reach
+const NOTES={floppy:['a floppy drive','C2','C5'],stepper:['a stepper motor','C2','C6'],piezo:['a piezo speaker','C4','C8']};
+const DO={piston:{hits:'hit'},printer:{feeds:'feed',cuts:'cut',prints:'print'},motor:{thumps:'thump'},gearmotor:{thumps:'thump'},relay:{clicks:'click'},hdd:{clicks:'click',seeks:'seek'},pump:{runs:'run'},fan:{runs:'run'},shaker:{runs:'run'},rack:{slides:'slide'}};
+const LONG={runs:1,slides:.75,seeks:.5,feeds:.5,cuts:.5,prints:.5};
 const strip=l=>l.replace(/\/\/.*$/,'').trim();
 class Oops extends Error{}
 const fail=m=>{throw new Oops(m)};
@@ -50,7 +53,7 @@ function applyMod(f,mod,lineNo){
 }
 function parseLine(l,riffs,lineNo,secBars){
   const [head,...mods]=l.split('|');
-  const m=/^(\S+)\s+(hits|feeds|cuts|prints|plays)\b\s*(.*)$/i.exec(head.trim());
+  const m=/^(\S+)\s+(hits|feeds|cuts|prints|plays|thumps|clicks|seeks|runs|slides)\b\s*(.*)$/i.exec(head.trim());
   if(!m)fail('I can\'t read this line. Try "piston1 hits on 1 and 3" or "floppy1 plays C3 . E3 .".');
   const target=m[1].toLowerCase(),verb=m[2].toLowerCase();let rest=m[3].trim(),f,said=null;
   if(verb==='plays'){
@@ -61,15 +64,15 @@ function parseLine(l,riffs,lineNo,secBars){
     const bars=rest.split('/').map(parseBar);
     f=b=>{const o=[];spread(bars[b%bars.length],0,1,o);return o;};
   }else{
-    const h=/^(?:(\S+)\s+)?(on|every)\s+(.+?)(?:\s+in\s+bars?\s+(.+))?$/i.exec(rest);
+    const h=/^(?:(\S+)\s+)?(on|every)\s+(.+?)(?:\s+for\s+([\d.]+)(?:\s+beats?)?)?(?:\s+in\s+bars?\s+(.+))?$/i.exec(rest);
     if(!h)fail(`Tell it when, like "${target} ${verb} on 1 and 3" or "${target} ${verb} every 0.5".`);
     said=h[1]?h[1].toLowerCase():null;
     const nums=s=>s.replace(/,/g,' ').split(/\s+/).filter(x=>x&&!/^(and|beats?)$/i.test(x)).map(x=>{const v=Number(x);if(isNaN(v))fail(`"${x}" should be a number.`);return v;});
     let beats;
     if(h[2].toLowerCase()==='on'){beats=nums(h[3]);if(beats.some(b=>b<1||b>=5))fail('A bar has beats 1 to 4. In between is fine, like 2.5 or 4.75.');}
     else{const s=nums(h[3])[0];if(!(s>=.125&&s<=4))fail('"every" needs a number of beats from 0.125 to 4.');beats=[];for(let b=0;b<4-1e-6;b+=s)beats.push(b+1);}
-    const only=h[4]?nums(h[4]):null,v=verb==='hits'?'x':verb.slice(0,-1);
-    f=b=>only&&!only.includes((b%secBars)+1)?[]:beats.map(x=>({t:(x-1)/4,d:v==='x'?.0625:.125,v}));
+    const only=h[5]?nums(h[5]):null,v=/^(feeds|cuts|prints)$/.test(verb)?verb.slice(0,-1):'x',len=h[4]?+h[4]:LONG[verb]||.25;if(!(len>0&&len<=16))fail('"for" needs a number of beats up to 16.');
+    f=b=>only&&!only.includes((b%secBars)+1)?[]:beats.map(x=>({t:(x-1)/4,d:len/4,v}));
   }
   mods.forEach(x=>{if(x.trim())f=applyMod(f,x,lineNo);});
   return {target,verb,said,f};
@@ -79,7 +82,7 @@ function compile(src,bench){
   const {lines,secs}=outline(src),problems=[],riffs={},events=[];let tempo=112,looseBars=0,order=null;
   const say=(line,msg)=>{if(!problems.some(p=>p.line===line&&p.msg===msg))problems.push({line,msg});};
   const parsed=lines.map(()=>null);
-  const pistons=bench.filter(p=>p.type==='piston'),floppies=bench.filter(p=>p.type==='floppy');
+  const pistons=bench.filter(p=>p.type==='piston'),groups={floppies:'floppy',steppers:'stepper',piezos:'piezo'};
   lines.forEach((raw,i)=>{const l=strip(raw),m=/^riff\s+([a-z][\w-]*)\s*=\s*(.+)$/i.exec(l);
     if(m){if(midi(m[1])!=null||/^(x|o|feed|cut|print)$/i.test(m[1]))say(i,`"${m[1]}" already means something, so pick another riff name.`);else riffs[m[1].toLowerCase()]=m[2].trim();}});
   secs.forEach(s=>s.lines.forEach(i=>{const l=strip(lines[i]);let m;if(!l||/^riff\s/i.test(l)){if(l&&!/^riff\s+[a-z][\w-]*\s*=\s*\S/i.test(l))say(i,'A riff looks like "riff bass = A2 . A2 .".');return;}
@@ -101,15 +104,17 @@ function compile(src,bench){
     if(!who&&over&&over.length)who=over[0];
     const push=(id,act,e,note)=>{if(events.length<8000)events.push({t:abs*4+e.t*4,d:e.d*4,part:id,act,note:note==null?null:note,vel:e.vel||(e.v==='o'?.42:.8),line:i});};
     if(p.target==='xylo'){for(const e of evs)for(const w of e.v.split('+')){let n=midi(w);if(n==null){say(i,`"${w}" is not a note. Xylophone notes look like C5 or G5.`);continue;}n=Math.round(n+(e.up||0));const nm=noteName(n),q=pistons.find(x=>x.over&&midi(x.over)===n);if(q)push(q.id,'hit',e);else say(i,`No piston has ${/^[AEF]/.test(nm)?'an':'a'} ${nm} bar above it, so that note is silent.`);}return;}
-    if(p.target==='floppies'){for(const e of evs)e.v.split('+').forEach((w,k)=>{let n=midi(w);if(n==null)return say(i,`"${w}" is not a note. Floppy notes look like C3 or A2.`);const q=floppies[k];if(!q)return say(i,`That chord needs more floppy drives than the ${floppies.length} on the bench.`);flop(q.id,e,n);});return;}
+    if(groups[p.target]){const set=bench.filter(q=>q.type===groups[p.target]);if(p.verb!=='plays'){say(i,`"${p.target}" plays chords, like "${p.target} plays C4+E4".`);return;}for(const e of evs)e.v.split('+').forEach((w,k)=>{const n=midi(w);if(n==null)return say(i,`"${w}" is not a note. Notes look like C3 or A2.`);const q=set[k];if(!q)return say(i,`That chord needs more than the ${set.length} ${p.target} on the bench.`);flop(q,e,n);});return;}
     if(!who&&/^(bell|can|block|pipe|panel)$/.test(p.target)){say(i,`No piston has a ${p.target} above it. Drag one over a piston first.`);return;}
     if(!who){say(i,`There is no "${p.target}" on the bench.`);return;}
-    function flop(id,e,n){n=Math.round(n+(e.up||0));if(n<LOW||n>HIGH)return say(i,`${noteName(n)} is outside what a floppy drive can hum here. Stay between C2 and C5.`);push(id,'note',e,n);}
-    if(who.type==='floppy'){if(p.verb!=='plays')return say(i,'Floppy drives play notes, like "floppy1 plays C3 . E3 .".');
-      for(const e of evs){if(e.v.includes('+')){say(i,'One floppy drive hums one note at a time. Use "floppies plays C3+E3" for chords.');continue;}const n=midi(e.v);if(n==null){say(i,`"${e.v}" is not a note. Floppy notes look like C3 or A2.`);continue;}flop(who.id,e,n);}return;}
+    function flop(q,e,n){const r=NOTES[q.type];n=Math.round(n+(e.up||0));if(n<midi(r[1])||n>midi(r[2]))return say(i,`${noteName(n)} is outside what ${r[0]} can reach here. Stay between ${r[1]} and ${r[2]}.`);push(q.id,'note',e,n);}
+    if(NOTES[who.type]){if(p.verb!=='plays')return say(i,`${who.id} plays notes, like "${who.id} plays C4 . E4 .".`);
+      for(const e of evs){if(e.v.includes('+')){say(i,`${who.id} makes one note at a time. Use "floppies plays C3+E3" for chords.`);continue;}const n=midi(e.v);if(n==null){say(i,`"${e.v}" is not a note. Notes look like C3 or A2.`);continue;}flop(who,e,n);}return;}
     if(who.type==='printer'){for(const e of evs){if(!/^(feed|cut|print)$/.test(e.v)){say(i,'A printer can feed, cut or print.');continue;}push(who.id,e.v,e);}return;}
-    if(who.type==='piston'){if(p.said&&(who.over||'').toLowerCase()!==p.said)say(i,`This says ${p.said}, but ${who.id} has ${who.over?'the '+who.over:'nothing'} above it.`);
-      for(const e of evs){if(!/^[xo]$/.test(e.v)){say(i,'Pistons use x for a hit, o for a soft hit and . for a rest.');continue;}push(who.id,'hit',e);}return;}
+    if(DO[who.type]){const acts=DO[who.type],words=Object.keys(acts),act=p.verb==='plays'?acts[words[0]]:acts[p.verb];
+      if(!act){say(i,`${who.id} ${words.join(' or ')}, like "${who.id} ${words[0]} on 1 and 3".`);return;}
+      if(p.said&&(who.over||'').toLowerCase()!==p.said)say(i,`This says ${p.said}, but ${who.id} has ${who.over?'the '+who.over:'nothing'} ${who.type==='piston'?'above':'beside'} it.`);
+      for(const e of evs){if(!/^[xo]$/.test(e.v)){say(i,`${who.id} uses x for a hit, o for a soft hit and . for a rest.`);continue;}push(who.id,act,e);}return;}
     say(i,`${who.id} doesn't make a sound.`);
   };
   for(const s of play){for(let b=0;b<s.bars&&bar<512;b++,bar++){secs[0].lines.forEach(i=>emit(i,s.sec?bar:b,bar));if(s.sec)s.sec.lines.forEach(i=>emit(i,b,bar));}out.push({name:s.name,start:bar-s.bars,bars:s.bars});}
@@ -131,6 +136,6 @@ function gridWrite(target,verb,word,cells){
   const b=cells.map((c,i)=>c==='.'?null:String(i/4+1)).filter(Boolean);if(!b.length)return null;
   return `${target} ${verb}${word?' '+word:''} on ${b.length>1?b.slice(0,-1).join(' ')+' and '+b[b.length-1]:b[0]}`;
 }
-const api={compile,outline,midi,noteName,gridRead,gridWrite,strip};
+const api={NOTES,DO,compile,outline,midi,noteName,gridRead,gridWrite,strip};
 if(typeof module!=='undefined')module.exports=api;root.Lang=api;
 })(typeof window!=='undefined'?window:globalThis);
